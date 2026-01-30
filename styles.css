@@ -1,0 +1,137 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+  background: #0f172a;
+  color: #e5e7eb;
+}
+
+header {
+  padding: 1rem 1.25rem;
+  background: #020617;
+  border-bottom: 1px solid #1f2937;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+header p {
+  margin: 0.25rem 0 0;
+  color: #94a3b8;
+  font-size: 0.9rem;
+}
+
+main {
+  max-width: 960px;
+  margin: 1.5rem auto;
+  padding: 0 1.25rem;
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 900px) {
+  main {
+    grid-template-columns: 360px 1fr;
+  }
+}
+
+.card {
+  background: #020617;
+  border: 1px solid #1f2937;
+  border-radius: 14px;
+  padding: 1rem;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+}
+
+label {
+  display: block;
+  margin: 0.6rem 0 0.3rem;
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+
+input {
+  width: 100%;
+  padding: 0.55rem;
+  border-radius: 10px;
+  border: 1px solid #1f2937;
+  background: #0b1220;
+  color: #e5e7eb;
+}
+
+.row {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.btn {
+  padding: 0.55rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid #334155;
+  background: #111827;
+  color: #e5e7eb;
+  cursor: pointer;
+}
+
+.btn.primary {
+  background: #1d4ed8;
+  border-color: #3b82f6;
+}
+
+.btn.danger {
+  background: #7f1d1d;
+  border-color: #ef4444;
+}
+
+.status {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  min-height: 1rem;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pill {
+  font-size: 0.75rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid #1f2937;
+  background: #0b1220;
+}
+
+.list {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.item {
+  background: #0b1220;
+  border: 1px solid #1f2937;
+  border-radius: 14px;
+  padding: 0.75rem;
+}
+
+.empty {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px dashed #334155;
+  border-radius: 14px;
+  text-align: center;
+  color: #94a3b8;
+}

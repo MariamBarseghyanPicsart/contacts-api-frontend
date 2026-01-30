@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Contacts Frontend</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:#0f172a; color:#e5e7eb; }
+    header { padding: 16px 18px; background:#020617; border-bottom:1px solid #1f2937; position: sticky; top:0; }
+    header h1 { margin:0; font-size: 18px; }
+    main { max-width: 980px; margin: 18px auto; padding: 0 18px; display: grid; gap: 14px; grid-template-columns: 1fr; }
+    @media (min-width: 900px){ main { grid-template-columns: 360px 1fr; } }
+    .card { background:#020617; border:1px solid #1f2937; border-radius: 14px; padding: 14px; }
+    h2 { margin:0 0 10px; font-size: 14px; color:#cbd5e1; text-transform: uppercase; letter-spacing: .08em; }
+    label { display:block; margin: 10px 0 6px; font-size: 12px; color:#94a3b8; }
+    input { width: 100%; padding: 10px; border-radius: 10px; border:1px solid #1f2937; background:#0b1220; color:#e5e7eb; outline:none; }
+    input:focus { border-color:#3b82f6; }
+    .row { display:flex; gap:10px; margin-top: 10px; flex-wrap: wrap; }
+    .btn { padding: 10px 12px; border-radius: 999px; border:1px solid #334155; background:#111827; color:#e5e7eb; cursor:pointer; }
+    .btn.primary { border-color:#3b82f6; background:#1d4ed8; }
+    .btn.danger { border-color:#ef4444; background:#7f1d1d; }
+    .status { margin-top: 10px; min-height: 18px; font-size: 13px; color:#94a3b8; }
+    .status.ok { color:#86efac; }
+    .status.err { color:#fca5a5; }
+    .topbar { display:flex; justify-content: space-between; align-items:center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .pill { border:1px solid #1f2937; background:#0b1220; color:#94a3b8; padding: 6px 10px; border-radius: 999px; font-size: 12px; }
+    .list { display:grid; gap: 10px; }
+    .item { border:1px solid #1f2937; background:#0b1220; border-radius: 14px; padding: 12px; display:grid; gap:8px; }
+    .itemHead { display:flex; justify-content: space-between; gap: 10px; align-items: start; }
+    .name { margin:0; font-weight: 650; }
+    .meta { margin: 4px 0 0; color:#94a3b8; font-size: 13px; display:grid; gap: 2px; }
+    .actions { display:flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .edit { display:none; gap: 8px; border-top: 1px solid #1f2937; padding-top: 10px; }
+    .edit.show { display:grid; }
+    .empty { border:1px dashed #334155; border-radius: 14px; padding: 16px; text-align:center; color:#94a3b8; }
+    code { background:#0b1220; border:1px solid #1f2937; padding: 2px 6px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Contacts Frontend</h1>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Auth</h2>
+
+    <label>Email</label>
+    <input id="email" placeholder="user@example.com" />
+
+    <label>Password</label>
+    <input id="password" type="password" placeholder="password" />
+
+    <div class="row">
+      <button class="btn" id="registerBtn">Register</button>
+      <button class="btn primary" id="loginBtn">Login</button>
+      <button class="btn" id="logoutBtn">Logout</button>
+    </div>
+
+    <div class="status" id="authStatus"></div>
+
+    <hr style="border:none;border-top:1px solid #1f2937;margin:14px 0;">
+
+    <h2>Create Contact</h2>
+    <label>Name *</label>
+    <input id="cName" placeholder="Jane Doe" />
+    <label>Email</label>
+    <input id="cEmail" placeholder="jane@example.com" />
+    <label>Phone</label>
+    <input id="cPhone" placeholder="123456" />
+
+    <div class="row">
+      <button class="btn primary" id="createBtn" style="flex:1;">Create</button>
+      <button class="btn" id="refreshBtn" style="flex:1;">Refresh</button>
+    </div>
+
+    <div class="status" id="contactStatus"></div>
+  </section>
+
+  <section class="card">
+    <div class="topbar">
+      <h2 style="margin:0;">Contacts</h2>
+      <div class="pill" id="sessionPill">Not logged in</div>
+    </div>
+
+    <div id="list" class="list"></div>
+    <div id="empty" class="empty" style="display:none;">No contacts yet.</div>
+  </section>
+</main>
+
+<script>
+  // ✅ This is the “connection” to your backend:
+  const API_BASE = "http://localhost:3000";
+  const TOKEN_KEY = "contacts_token";
+
+  const $ = (id) => document.getElementById(id);
+  const authStatus = $("authStatus");
+  const contactStatus = $("contactStatus");
+  const sessionPill = $("sessionPill");
+
+  function setStatus(el, msg, type) {
+    el.textContent = msg || "";
+    el.classList.remove("ok", "err");
+    if (type === "ok") el.classList.add("ok");
+    if (type === "err") el.classList.add("err");
+  }
+
+  function getToken() { return localStorage.getItem(TOKEN_KEY); }
+  function setToken(t) { localStorage.setItem(TOKEN_KEY, t); updateSession(); }
+  function clearToken() { localStorage.removeItem(TOKEN_KEY); updateSession(); }
+
+  function updateSession() {
+    sessionPill.textContent = getToken() ? "Logged in (token saved)" : "Not logged in";
+  }
+
+  // General API helper (adds Authorization header if token exists)
+  async function api(path, { method = "GET", body } = {}) {
+    const headers = {};
+    const token = getToken();
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    if (body) headers["Content-Type"] = "application/json";
+
+    const res = await fetch(API_BASE + path, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+
+    const ct = res.headers.get("content-type") || "";
+    const data = ct.includes("application/json") ? await res.json() : { raw: await res.text() };
+
+    if (!res.ok) throw new Error(data.error || data.raw || `HTTP ${res.status}`);
+    return data;
+  }
+
+  // AUTH
+  $("registerBtn").onclick = async () => {
+    setStatus(authStatus, "Registering...", "");
+    try {
+      const email = $("email").value.trim();
+      const password = $("password").value;
+      await api("/auth/register", { method: "POST", body: { email, password } });
+      setStatus(authStatus, "Registered ✅ Now login", "ok");
+    } catch (e) {
+      setStatus(authStatus, e.message, "err");
+    }
+  };
+
+  $("loginBtn").onclick = async () => {
+    setStatus(authStatus, "Logging in...", "");
+    try {
+      const email = $("email").value.trim();
+      const password = $("password").value;
+      const res = await api("/auth/login", { method: "POST", body: { email, password } });
+      setToken(res.token);
+      setStatus(authStatus, "Logged in ✅", "ok");
+      await loadContacts();
+    } catch (e) {
+      setStatus(authStatus, e.message, "err");
+    }
+  };
+
+  $("logoutBtn").onclick = async () => {
+    clearToken();
+    $("list").innerHTML = "";
+    $("empty").style.display = "block";
+    setStatus(authStatus, "Logged out.", "");
+    setStatus(contactStatus, "", "");
+  };
+
+  // CONTACTS
+  async function loadContacts() {
+    if (!getToken()) {
+      $("list").innerHTML = "";
+      $("empty").style.display = "block";
+      return;
+    }
+    try {
+      const res = await api("/contacts");
+      render(res.data || []);
+    } catch (e) {
+      setStatus(contactStatus, `Load failed: ${e.message}`, "err");
+      if (String(e.message).toLowerCase().includes("unauthorized")) clearToken();
+      render([]);
+    }
+  }
+
+  $("refreshBtn").onclick = loadContacts;
+
+  $("createBtn").onclick = async () => {
+    setStatus(contactStatus, "Creating...", "");
+    try {
+      if (!getToken()) return setStatus(contactStatus, "Login first.", "err");
+
+      const name = $("cName").value.trim();
+      const email = $("cEmail").value.trim();
+      const phone = $("cPhone").value.trim();
+      if (!name) return setStatus(contactStatus, "Name is required.", "err");
+
+      await api("/contacts", { method: "POST", body: { name, email: email || null, phone: phone || null } });
+
+      $("cName").value = "";
+      $("cEmail").value = "";
+      $("cPhone").value = "";
+      setStatus(contactStatus, "Created ✅", "ok");
+      await loadContacts();
+    } catch (e) {
+      setStatus(contactStatus, e.message, "err");
+    }
+  };
+
+  async function updateContact(id, payload) {
+    setStatus(contactStatus, "Updating...", "");
+    try {
+      await api(`/contacts/${id}`, { method: "PUT", body: payload });
+      setStatus(contactStatus, "Updated ✅", "ok");
+      await loadContacts();
+    } catch (e) {
+      setStatus(contactStatus, e.message, "err");
+    }
+  }
+
+  async function deleteContact(id) {
+    if (!confirm("Delete this contact?")) return;
+    setStatus(contactStatus, "Deleting...", "");
+    try {
+      await api(`/contacts/${id}`, { method: "DELETE" });
+      setStatus(contactStatus, "Deleted ✅", "ok");
+      await loadContacts();
+    } catch (e) {
+      setStatus(contactStatus, e.message, "err");
+    }
+  }
+
+  function render(contacts) {
+    const list = $("list");
+    const empty = $("empty");
+    list.innerHTML = "";
+
+    if (!contacts.length) {
+      empty.style.display = "block";
+      return;
+    }
+    empty.style.display = "none";
+
+    contacts.forEach((c) => {
+      const item = document.createElement("div");
+      item.className = "item";
+
+      const head = document.createElement("div");
+      head.className = "itemHead";
+
+      const left = document.createElement("div");
+      const title = document.createElement("p");
+      title.className = "name";
+      title.textContent = c.name;
+
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.innerHTML = `
+        <div><span style="color:#64748b;">Email:</span> ${escapeHtml(c.email || "-")}</div>
+        <div><span style="color:#64748b;">Phone:</span> ${escapeHtml(c.phone || "-")}</div>
+        <div><span style="color:#64748b;">ID:</span> ${c.id}</div>
+      `;
+
+      left.appendChild(title);
+      left.appendChild(meta);
+
+      const actions = document.createElement("div");
+      actions.className = "actions";
+
+      const editBtn = document.createElement("button");
+      editBtn.className = "btn";
+      editBtn.textContent = "Edit";
+
+      const delBtn = document.createElement("button");
+      delBtn.className = "btn danger";
+      delBtn.textContent = "Delete";
+
+      actions.appendChild(editBtn);
+      actions.appendChild(delBtn);
+
+      head.appendChild(left);
+      head.appendChild(actions);
+
+      const edit = document.createElement("div");
+      edit.className = "edit";
+
+      const n = document.createElement("input");
+      n.value = c.name || "";
+      const e = document.createElement("input");
+      e.value = c.email || "";
+      const p = document.createElement("input");
+      p.value = c.phone || "";
+
+      const save = document.createElement("button");
+      save.className = "btn primary";
+      save.textContent = "Save";
+
+      const cancel = document.createElement("button");
+      cancel.className = "btn";
+      cancel.textContent = "Cancel";
+
+      edit.appendChild(label("Name *", n));
+      edit.appendChild(label("Email", e));
+      edit.appendChild(label("Phone", p));
+
+      const row = document.createElement("div");
+      row.className = "row";
+      row.appendChild(save);
+      row.appendChild(cancel);
+      edit.appendChild(row);
+
+      editBtn.onclick = () => edit.classList.toggle("show");
+      cancel.onclick = () => { edit.classList.remove("show"); n.value=c.name||""; e.value=c.email||""; p.value=c.phone||""; };
+
+      save.onclick = async () => {
+        const name = n.value.trim();
+        if (!name) return setStatus(contactStatus, "Name is required.", "err");
+        await updateContact(c.id, { name, email: e.value.trim() || null, phone: p.value.trim() || null });
+        edit.classList.remove("show");
+      };
+
+      delBtn.onclick = () => deleteContact(c.id);
+
+      item.appendChild(head);
+      item.appendChild(edit);
+      list.appendChild(item);
+    });
+  }
+
+  function label(t, input) {
+    const wrap = document.createElement("div");
+    const l = document.createElement("label");
+    l.textContent = t;
+    l.style.margin = "0 0 6px";
+    wrap.appendChild(l);
+    wrap.appendChild(input);
+    return wrap;
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#039;");
+  }
+
+  // init
+  updateSession();
+  loadContacts();
+</script>
+</body>
+</html>
